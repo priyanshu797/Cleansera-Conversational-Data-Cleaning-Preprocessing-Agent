@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cleansera — Universal AI Data Analyst</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.26.0/plotly.min.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        /* ── Pagination bar ─────────────────────────────────────────────── */
+        #paginationBar { display:none; margin-top:10px; padding:10px 14px;
+            background:#191919; border:1px solid #2a2a2a; border-radius:8px;
+            align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+        #paginationBar.visible { display:flex; }
+        #paginationBar button { padding:5px 11px; background:transparent;
+            border:1px solid #2a2a2a; border-radius:5px; color:#999; font-size:12px;
+            font-family:'Inter',sans-serif; cursor:pointer; transition:all .15s; }
+        #paginationBar button:hover:not(:disabled) { background:rgba(255,255,255,.06); border-color:#555; color:#f0f0f0; }
+        #paginationBar button:disabled { opacity:.25; cursor:not-allowed; }
+        #paginationBar span { font-size:12px; color:#666; }
+        #paginationBar strong { color:#d0d0d0; }
+        #paginationBar select { padding:4px 8px; background:#1a1a1a; border:1px solid #2a2a2a;
+            border-radius:5px; color:#999; font-size:12px; font-family:'Inter',sans-serif; cursor:pointer; }
+
+        /* ── Search bar ─────────────────────────────────────────────────── */
+        #searchBar { display:none; margin-bottom:12px; gap:8px; align-items:center; }
+        #searchBar.visible { display:flex; }
+        #searchInput { flex:1; padding:9px 13px; background:#191919; border:1px solid #2a2a2a;
+            border-radius:7px; color:#f0f0f0; font-size:13px; font-family:'Inter',sans-serif;
+            transition:border-color .15s,box-shadow .15s; }
+        #searchInput:focus { outline:none; border-color:#555; box-shadow:0 0 0 3px rgba(255,255,255,.04); }
+        #searchInput::placeholder { color:#444; }
+        #clearSearchBtn { padding:9px 14px; background:transparent; border:1px solid #2a2a2a;
+            border-radius:7px; color:#666; font-size:12px; font-family:'Inter',sans-serif;
+            cursor:pointer; transition:all .15s; white-space:nowrap; }
+        #clearSearchBtn:hover { border-color:#555; color:#999; }
+
+        /* ── Sheet selector ─────────────────────────────────────────────── */
+        #sheetSelector { display:none; padding:10px 14px; background:#191919;
+            border:1px solid #2a2a2a; border-radius:8px; margin-bottom:10px;
+            align-items:center; gap:10px; flex-wrap:wrap; }
+        #sheetSelector.visible { display:flex; }
+        #sheetSelector label { font-size:12px; color:#888; }
+        #sheetSelect { padding:6px 10px; background:#111; border:1px solid #2a2a2a;
+            border-radius:5px; color:#d0d0d0; font-size:12px; font-family:'Inter',sans-serif; cursor:pointer; }
+        #loadSheetBtn { padding:7px 14px; background:#fff; color:#000; border:none;
+            border-radius:5px; font-size:12px; font-weight:700; cursor:pointer;
+            font-family:'Inter',sans-serif; transition:background .15s; }
+        #loadSheetBtn:hover { background:#e8e8e8; }
+
+        /* ── Report & Interview toolbar ─────────────────────────────────── */
+        #reportBar { display:none; gap:8px; flex-wrap:wrap; padding:12px 0 4px; }
+        #reportBar.visible { display:flex; }
+        .report-btn { padding:8px 14px; background:#191919; border:1px solid #2a2a2a;
+            border-radius:7px; color:#aaa; font-size:12px; font-family:'Inter',sans-serif;
+            cursor:pointer; display:flex; align-items:center; gap:6px;
+            transition:background .15s,border-color .15s,color .15s; white-space:nowrap; }
+        .report-btn:hover { background:rgba(255,255,255,.07); border-color:#555; color:#fff; }
+        .report-btn svg { width:13px; height:13px; opacity:.6; }
+
+        /* ── Interview panel ────────────────────────────────────────────── */
+        #interviewPanel { display:none; }
+        #interviewPanel.visible { display:block; }
+        .interview-level { margin-bottom:20px; }
+        .interview-level-header { font-size:11px; font-weight:700; text-transform:uppercase;
+            letter-spacing:1.2px; color:#666; margin-bottom:8px; padding-bottom:6px;
+            border-bottom:1px solid #2a2a2a; }
+        .interview-level-header .lvl-badge { display:inline-block; padding:2px 8px;
+            border-radius:4px; font-size:10px; font-weight:700; margin-right:8px; }
+        .lvl-junior   { background:rgba(74,222,128,.15);  color:#4ade80; }
+        .lvl-mid      { background:rgba(251,191,36,.15);  color:#fbbf24; }
+        .lvl-senior   { background:rgba(248,113,113,.15); color:#f87171; }
+        .lvl-lead     { background:rgba(167,139,250,.15); color:#a78bfa; }
+        .interview-card { background:#141414; border:1px solid #2a2a2a; border-radius:10px;
+            margin-bottom:8px; overflow:hidden; }
+        .interview-card-head { padding:12px 16px; cursor:pointer; display:flex;
+            align-items:flex-start; gap:10px; transition:background .15s; }
+        .interview-card-head:hover { background:rgba(255,255,255,.03); }
+        .interview-card-head .cat { font-size:10px; font-weight:600; text-transform:uppercase;
+            letter-spacing:.8px; color:#555; margin-bottom:3px; }
+        .interview-card-head .qtext { font-size:13px; color:#d0d0d0; line-height:1.5; flex:1; }
+        .interview-card-head .toggle { font-size:11px; color:#444; flex-shrink:0; margin-top:2px; }
+        .interview-card-body { padding:0 16px; max-height:0; overflow:hidden;
+            transition:max-height .3s ease,padding .3s ease; }
+        .interview-card-body.open { max-height:600px; padding:12px 16px 16px; }
+        .interview-hint { font-size:11px; color:#666; margin-bottom:10px;
+            padding:8px 10px; background:#111; border-radius:6px; border-left:2px solid #333; }
+        .interview-answer { font-size:12px; color:#aaa; line-height:1.7;
+            white-space:pre-wrap; font-family:'JetBrains Mono',monospace; }
+        .interview-dataref { font-size:10px; color:#3a3a3a; margin-top:8px; }
+
+        /* ── Progress/status steps ──────────────────────────────────────── */
+        #progressSteps { display:none; }
+        #progressSteps.visible { display:flex; gap:6px; align-items:center;
+            padding:8px 0; flex-wrap:wrap; }
+        .prog-step { font-size:11px; color:#444; padding:4px 10px; border-radius:4px;
+            border:1px solid #222; transition:all .2s; }
+        .prog-step.active { color:#d0d0d0; border-color:#555; background:#191919; }
+        .prog-step.done   { color:#4ade80; border-color:rgba(74,222,128,.3);
+            background:rgba(74,222,128,.06); }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <!-- ================================================================
+         LEFT SIDEBAR
+         ================================================================ -->
+    <aside class="sidebar-left">
+        <div class="logo">
+            <div class="logo-icon">
+                <img src="{{ url_for('static', filename='img/images.png') }}" alt="Cleansera">
+            </div>
+            <span class="logo-text">Cleansera</span>
+        </div>
+
+        <div class="section-header">Controls</div>
+        <button class="control-btn" id="undoBtn" disabled><span>↩</span> Undo Last Action</button>
+        <button class="control-btn" id="downloadBtn" disabled><span>↓</span> Export CSV</button>
+
+        <!-- Report buttons — shown after data loads -->
+        <div id="reportSidebarSection" style="display:none;">
+            <div class="section-header" style="margin-top:20px;">Reports</div>
+            <button class="control-btn" id="reportExcelBtn" title="Download Excel report">
+                <span>📊</span> Excel Report
+            </button>
+            <button class="control-btn" id="reportPdfBtn" title="Download PDF report">
+                <span>📄</span> PDF Report
+            </button>
+            <button class="control-btn" id="interviewBtn" title="Generate interview questions">
+                <span>🎓</span> Interview Questions
+            </button>
+        </div>
+
+        <!-- Dataset meta -->
+        <div id="datasetMeta" style="display:none; margin-top:14px;">
+            <div class="section-header">Dataset</div>
+            <div id="datasetMetaBody"
+                 style="font-size:12px; color:#666; padding:10px 11px;
+                        background:#191919; border:1px solid #2a2a2a;
+                        border-radius:8px; line-height:1.7;"></div>
+        </div>
+
+        <div class="section-header" style="margin-top:20px;">Columns</div>
+        <div id="columnsList">
+            <div class="info-banner" style="font-size:12px; padding:12px;">
+                Load a dataset to inspect columns
+            </div>
+        </div>
+    </aside>
+
+    <!-- ================================================================
+         MAIN CONTENT
+         ================================================================ -->
+    <main class="main-content">
+        <div class="header-bar">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+                <div>
+                    <h1>Universal AI Data Analyst</h1>
+                    <p>
+                        <span class="status-indicator" id="backendStatus"></span>
+                        <span id="statusText">Connecting…</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- API Key banner -->
+            <div id="apiKeyBanner" style="display:none; margin-bottom:12px; padding:12px 16px;
+                 background:#1a1a1a; border:1px solid #3a3a3a; border-radius:10px;">
+                <div style="font-size:12px; color:#fbbf24; font-weight:600; margin-bottom:8px;">
+                    ⚠ Groq API key not configured — AI chat disabled
+                </div>
+                <div style="font-size:11px; color:#666; margin-bottom:10px;">
+                    Data loading, cleaning, stats and reports still work. For AI chat, get a free key at
+                    <a href="https://console.groq.com/keys" target="_blank" style="color:#888; text-decoration:underline;">console.groq.com/keys</a>
+                </div>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <input type="password" id="apiKeyInput" placeholder="Paste Groq API key (gsk_...)"
+                           style="flex:1; padding:9px 12px; background:#111; border:1px solid #2a2a2a;
+                                  border-radius:6px; color:#f0f0f0; font-size:13px; font-family:'Inter',sans-serif; outline:none;">
+                    <button id="apiKeySubmit" style="padding:9px 18px; background:#fff; color:#000; border:none;
+                            border-radius:6px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap;">
+                        Apply Key
+                    </button>
+                </div>
+                <div id="apiKeyMsg" style="font-size:11px; margin-top:7px; color:#666;"></div>
+            </div>
+
+            <!-- Source tabs -->
+            <div class="source-panel">
+                <div class="source-tabs">
+                    <button class="source-tab active" data-source="file">📁 File</button>
+                    <button class="source-tab" data-source="url">🔗 URL</button>
+                    <button class="source-tab" data-source="api">🌐 API</button>
+                    <button class="source-tab" data-source="mysql">🗄 MySQL</button>
+                </div>
+
+                <!-- File upload — all formats including PDF / Word -->
+                <div class="source-body" id="source-file">
+                    <label class="upload-zone" for="fileInput">
+                        <input type="file" id="fileInput" multiple
+                               accept=".csv,.xlsx,.xls,.json,.xml,.tsv,.txt,.parquet,.pdf,.docx,.doc">
+                        <div class="upload-icon">📂</div>
+                        <div class="upload-text">
+                            <strong>Drop file here</strong> or click to browse
+                            <br><span style="font-size:11px;color:#555;">
+                                CSV · Excel · JSON · XML · TSV · Parquet · PDF · Word
+                            </span>
+                        </div>
+                    </label>
+                </div>
+
+                <!-- URL -->
+                <div class="source-body hidden" id="source-url">
+                    <div style="display:flex; gap:8px; align-items:center;">
+                        <input type="text" id="urlInput" class="source-input"
+                               placeholder="https://example.com/data.csv" style="flex:1;">
+                        <button class="source-load-btn" id="urlLoadBtn"
+                                style="margin:0;white-space:nowrap;">Load →</button>
+                    </div>
+                </div>
+
+                <!-- REST API -->
+                <div class="source-body hidden" id="source-api">
+                    <div class="source-grid">
+                        <input type="text" id="apiUrl" class="source-input"
+                               placeholder="Endpoint URL" style="grid-column:1/-1;">
+                        <select id="apiMethod" class="source-input">
+                            <option value="GET">GET</option>
+                            <option value="POST">POST</option>
+                        </select>
+                        <input type="text" id="apiDataPath" class="source-input"
+                               placeholder="Data path e.g. data.items">
+                        <input type="text" id="apiHeaders" class="source-input"
+                               placeholder='Headers {"Auth":"Bearer …"}'>
+                        <input type="text" id="apiParams" class="source-input"
+                               placeholder='Params {"limit":100}'>
+                    </div>
+                    <button class="source-load-btn" id="apiLoadBtn">Load from API →</button>
+                </div>
+
+                <!-- MySQL -->
+                <div class="source-body hidden" id="source-mysql">
+                    <div class="source-grid">
+                        <input type="text"     id="sqlHost"     class="source-input" placeholder="Host">
+                        <input type="text"     id="sqlPort"     class="source-input" placeholder="Port" value="3306">
+                        <input type="text"     id="sqlUser"     class="source-input" placeholder="User">
+                        <input type="password" id="sqlPassword" class="source-input" placeholder="Password">
+                        <input type="text"     id="sqlDatabase" class="source-input"
+                               placeholder="Database" style="grid-column:1/-1;">
+                        <input type="text"     id="sqlTable"    class="source-input" placeholder="Table name">
+                        <input type="text"     id="sqlQuery"    class="source-input"
+                               placeholder="OR: raw SQL query">
+                    </div>
+                    <button class="source-load-btn" id="sqlLoadBtn">Connect & Load →</button>
+                </div>
+            </div>
+        </div><!-- /header-bar -->
+
+        <!-- Data area -->
+        <div class="data-view">
+
+            <!-- Excel sheet selector — shown for multi-sheet workbooks -->
+            <div id="sheetSelector">
+                <label>Sheet:</label>
+                <select id="sheetSelect"></select>
+                <button id="loadSheetBtn">Load Sheet</button>
+                <span id="sheetInfo" style="font-size:11px; color:#555;"></span>
+            </div>
+
+            <!-- Agent progress steps -->
+            <div id="progressSteps">
+                <div class="prog-step" id="ps1">Understanding</div>
+                <span style="color:#2a2a2a;font-size:10px;">›</span>
+                <div class="prog-step" id="ps2">Inspecting</div>
+                <span style="color:#2a2a2a;font-size:10px;">›</span>
+                <div class="prog-step" id="ps3">Planning</div>
+                <span style="color:#2a2a2a;font-size:10px;">›</span>
+                <div class="prog-step" id="ps4">Executing</div>
+                <span style="color:#2a2a2a;font-size:10px;">›</span>
+                <div class="prog-step" id="ps5">Visualising</div>
+                <span style="color:#2a2a2a;font-size:10px;">›</span>
+                <div class="prog-step" id="ps6">Done</div>
+            </div>
+
+            <!-- Search bar -->
+            <div id="searchBar">
+                <input id="searchInput" type="text" placeholder="🔍 Search · or use column:value syntax">
+                <button id="clearSearchBtn">✕ Clear</button>
+            </div>
+
+            <!-- Working data table -->
+            <div id="dataPreview" class="data-table-wrapper">
+                <div class="info-banner">
+                    <strong>Welcome to Cleansera</strong><br>
+                    Upload any file (CSV, Excel, JSON, XML, PDF, Word …) or connect to a URL / API / MySQL to begin.
+                    Then ask the AI assistant anything in plain English.
+                </div>
+            </div>
+
+            <!-- Pagination controls -->
+            <div id="paginationBar"></div>
+
+            <!-- Report download toolbar — shown after data loads -->
+            <div id="reportBar">
+                <button class="report-btn" id="rptExcelBar">
+                    <svg viewBox="0 0 14 14" fill="currentColor"><rect x="1" y="1" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M4 10l2-3 2 3M6 7l2-3"/></svg>
+                    Excel Report
+                </button>
+                <button class="report-btn" id="rptPdfBar">
+                    <svg viewBox="0 0 14 14" fill="currentColor"><path d="M3 1h6l3 3v9H3V1z" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M9 1v3h3" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>
+                    PDF Report
+                </button>
+                <button class="report-btn" id="rptCsvBar">
+                    <svg viewBox="0 0 14 14" fill="currentColor"><circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.2" fill="none"/><path d="M5 7h4M7 5v4" stroke="currentColor" stroke-width="1.2"/></svg>
+                    CSV Export
+                </button>
+                <button class="report-btn" id="rptInterviewBar">
+                    <svg viewBox="0 0 14 14" fill="currentColor"><path d="M2 2h10v8H2zM5 10v2M9 10v2" stroke="currentColor" stroke-width="1.2" fill="none"/></svg>
+                    Interview Qs
+                </button>
+            </div>
+
+            <!-- Operation results: tables, stat tiles, charts -->
+            <div id="operationResults" class="operation-results"></div>
+
+            <!-- Interview panel -->
+            <div id="interviewPanel">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+                    <div style="font-size:11px; font-weight:700; text-transform:uppercase;
+                                letter-spacing:1.2px; color:#555;">
+                        Data Engineering Interview Questions
+                    </div>
+                    <button onclick="document.getElementById('interviewPanel').classList.remove('visible')"
+                            style="background:transparent; border:none; color:#444; font-size:12px; cursor:pointer;">
+                        ✕ Close
+                    </button>
+                </div>
+                <div id="interviewContent"></div>
+            </div>
+
+            <!-- Legacy chart container -->
+            <div id="chartContainer" class="chart-container"></div>
+        </div><!-- /data-view -->
+    </main>
+
+    <!-- ================================================================
+         CHAT PANEL
+         ================================================================ -->
+    <aside class="chat-panel">
+        <div class="chat-header">
+            <div class="chat-title">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none"
+                     xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
+                    <circle cx="10" cy="10" r="9" stroke="#555" stroke-width="1.5"/>
+                    <path d="M6 10h8M10 6v8" stroke="#888" stroke-width="1.5" stroke-linecap="round"/>
+                </svg>
+                AI Assistant
+            </div>
+            <div class="chat-subtitle">Cleansera Agent · Groq LLM</div>
+        </div>
+
+        <div class="chat-messages" id="chatMessages">
+            <div class="message assistant-message">
+                Hi — I'm your universal data analysis agent. Upload any file, then ask me to
+                <strong>clean</strong>, <strong>filter</strong>, <strong>aggregate</strong>,
+                <strong>visualise</strong>, or <strong>generate a report</strong> in plain English.
+            </div>
+        </div>
+
+        <div class="typing-indicator" id="typingIndicator"
+             style="display:none; margin:0 16px 4px; align-self:flex-start;">
+            <div class="typing-dots"><span></span><span></span><span></span></div>
+        </div>
+
+        <div class="chat-input-area">
+            <div class="input-wrapper">
+                <input type="text" class="chat-input" id="chatInput"
+                       placeholder="Ask anything about your data…" disabled>
+                <button class="send-btn" id="sendBtn" disabled aria-label="Send">
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor">
+                        <path d="M1 7h12M7 1l6 6-6 6"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </aside>
+
+</div><!-- /container -->
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

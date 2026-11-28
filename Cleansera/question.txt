@@ -1,0 +1,4 @@
+change the gender from Male to Female of customer id CUST001
+show me the missing value rows and column
+plot the histo chat of product cateogary based on gender
+Show correlation between numeric columns
